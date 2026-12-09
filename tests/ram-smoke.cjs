@@ -13,10 +13,19 @@ async function play(page, name) {
   await page.getByRole('button', { name: '準備OK' }).click();
 }
 
+async function waitForFeedback(page, duration) {
+  const feedback = page.locator('#feedback');
+  assert.equal(await feedback.innerText(), '正解！');
+  await page.clock.runFor(duration - 1);
+  assert.equal(await feedback.innerText(), '正解！');
+  await page.clock.runFor(1);
+  assert.equal(await page.getByText('正解！', { exact: true }).count(), 0);
+}
+
 async function answerDigits(page, digits) {
   for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click();
   await page.getByRole('button', { name: '決定' }).click();
-  await page.clock.runFor(400);
+  await waitForFeedback(page, 800);
 }
 
 async function finish(page) {
@@ -57,7 +66,7 @@ async function main() {
       if (round < 2) await page.clock.runFor(850);
       else {
         await page.getByRole('button', { name: letter === letters[round - 2] ? '一致' : '違う', exact: true }).click();
-        await page.clock.runFor(320);
+        await waitForFeedback(page, 640);
       }
       letters.push(letter);
     }
@@ -84,7 +93,7 @@ async function main() {
       await page.clock.runFor(350);
       await checkLayout(page);
       for (const tile of tiles) await page.getByRole('button', { name: tile, exact: true }).tap();
-      await page.clock.runFor(400);
+      await waitForFeedback(page, 800);
     }
     await finish(page);
 
@@ -96,7 +105,7 @@ async function main() {
         await page.clock.runFor(850);
         const [a, b, c] = (await page.locator('.number').innerText()).split(/[＋＝]/).map(Number);
         await page.getByRole('button', { name: a + b === c ? '正しい' : '誤り', exact: true }).tap();
-        await page.clock.runFor(300);
+        await waitForFeedback(page, 600);
       }
       await answerDigits(page, digits);
     }
@@ -110,6 +119,7 @@ async function main() {
     assert.equal(download.suggestedFilename(), 'hanbox-ram-history.json');
     const json = JSON.parse(await require('node:fs/promises').readFile(await download.path(), 'utf8'));
     assert.equal(json.schema, 1);
+    assert.ok(json.history.every(item => item.version === '0.2'));
     assert.deepEqual(json.history.map(item => item.mode), ['nback', 'reverse', 'spatial', 'span']);
 
     await page.getByRole('button', { name: '固定テストを開始' }).click();
