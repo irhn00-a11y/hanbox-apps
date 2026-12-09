@@ -1,0 +1,27 @@
+name: RAM browser tests
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Test desktop and mobile
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory docs &
+          for i in {1..20}; do
+            curl --fail --silent http://localhost:8000/ >/dev/null && break
+            sleep 1
+          done
+          node tests/ram-smoke.cjs
